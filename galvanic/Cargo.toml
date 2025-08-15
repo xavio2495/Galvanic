@@ -1,9 +1,11 @@
 [package]
 name = "galvanic"
 version = "0.1.0"
-edition = "2018"
+edition = "2024"
 authors = ["Immanuel <2495.immanuel@gmail.com>"]
 
+[dependencies]
+bootloader = "0.9"
 
 [profile.dev]
 panic = "abort"
