@@ -1,31 +1,38 @@
 #![no_std]
 #![no_main]
+#![feature(custom_test_frameworks)]
+#![test_runner(galvanic::test_runner)]
+#![reexport_test_harness_main = "test_main"]
 
-mod vga_buffer;
+use galvanic::println;
 use core::panic::PanicInfo;
 
-///static HELLO: &[u8] = b":'######::::::'###::::'##:::::::'##::::'##::::'###::::'##::: ##:'####::'######::\n'##... ##::::'## ##::: ##::::::: ##:::: ##:::'## ##::: ###:: ##:. ##::'##... ##:\n ##:::..::::'##:. ##:: ##::::::: ##:::: ##::'##:. ##:: ####: ##:: ##:: ##:::..::\n ##::'####:'##:::. ##: ##::::::: ##:::: ##:'##:::. ##: ## ## ##:: ##:: ##:::::::\n ##::: ##:: #########: ##:::::::. ##:: ##:: #########: ##. ####:: ##:: ##:::::::\n ##::: ##:: ##.... ##: ##::::::::. ## ##::: ##.... ##: ##:. ###:: ##:: ##::: ##:\n. ######::: ##:::: ##: ########:::. ###:::: ##:::: ##: ##::. ##:'####:. ######::\n:......::::..:::::..::........:::::...:::::..:::::..::..::::..::....:::......:::\n";
 
 #[unsafe(no_mangle)]
 pub extern "C" fn _start() -> ! {
-    println!("Hello, this is 1Galvanic{}", "!");
-    println!("Hello, this is 2Galvanic{}", "!");
-    println!("Hello, this is 3Galvanic{}", "!");
-    println!("Hello, this is 4Galvanic{}", "!");
-    println!("Hello, this is 5Galvanic{}", "!");
-    println!("Hello, this is 6Galvanic{}", "!");
-    println!("Hello, this is 7Galvanic{}", "!");
-    println!("Hello, this is 8Galvanic{}", "!");
-    println!("Hello, this is 9Galvanic{}", "!");
-    println!("Hello, this is 10Galvanic{}", "!");
-    println!("Hello, this is 11Galvanic{}", "!");
-    println!("Hello, this is 12Galvanic{}", "!");
+    println!("Galvanic{}", "!");
+    
+    #[cfg(test)]
+    test_main();
+    
     loop {}
 }
 
 /// This function is called on panic.
+#[cfg(not(test))] 
 #[panic_handler]
 fn panic(info: &PanicInfo) -> ! {
     println!("{}", info);
     loop {}
+}
+
+#[cfg(test)]
+#[panic_handler]
+fn panic(info: &PanicInfo) -> ! {
+    galvanic::test_panic_handler(info)
+}
+
+#[test_case]
+fn trivial_assertion() {
+    assert_eq!(1, 1);
 }
