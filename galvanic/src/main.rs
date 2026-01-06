@@ -12,9 +12,14 @@ use core::panic::PanicInfo;
 pub extern "C" fn _start() -> ! {
     println!("Galvanic{}", "!");
     
+    galvanic::init();
+    x86_64::instructions::interrupts::int3();
+
     #[cfg(test)]
     test_main();
     
+    println!("It won't crash");
+
     loop {}
 }
 
@@ -34,5 +39,5 @@ fn panic(info: &PanicInfo) -> ! {
 
 #[test_case]
 fn trivial_assertion() {
-    assert_eq!(1, 1);
+    assert_eq!(0, 1);
 }
