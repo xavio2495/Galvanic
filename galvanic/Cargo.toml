@@ -30,3 +30,7 @@ bench = false
 [[test]]
 name="panicx"
 harness = false
+
+[[test]]
+name = "stack_overflow"
+harness = false
