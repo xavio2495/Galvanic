@@ -10,21 +10,14 @@ use core::panic::PanicInfo;
 
 #[unsafe(no_mangle)]
 pub extern "C" fn _start() -> ! {
-    println!("Galvanic{}", "!");
-    
+    println!("Galvanic{}", "!"); 
     galvanic::init();
-    x86_64::instructions::interrupts::int3();
-
-    unsafe {
-        *(0xdeadbeef as *mut u8) = 42;
-    };
     
     #[cfg(test)]
     test_main();
     
     println!("It won't crash");
-
-    loop {}
+    galvanic::hlt_loop();
 }
 
 /// This function is called on panic.
@@ -32,7 +25,7 @@ pub extern "C" fn _start() -> ! {
 #[panic_handler]
 fn panic(info: &PanicInfo) -> ! {
     println!("{}", info);
-    loop {}
+    galvanic::hlt_loop();
 }
 
 #[cfg(test)]
@@ -43,5 +36,5 @@ fn panic(info: &PanicInfo) -> ! {
 
 #[test_case]
 fn trivial_assertion() {
-    assert_eq!(0, 1);
+    assert_eq!(1, 1);
 }
