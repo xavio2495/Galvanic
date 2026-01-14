@@ -3,9 +3,14 @@ name = "galvanic"
 version = "0.1.0"
 edition = "2024"
 authors = ["Immanuel <2495.immanuel@gmail.com>"]
+description = "An experimental Unikernel for HFT simulation using x86_64 architecture"
+repository = "https://github.com/xavio2495/galvanic"
+keywords = ["unikernel", "hft", "x86_64", "osdev"]
+categories = ["operating-systems", "embedded"]
+license = "MIT OR Apache-2.0"
 
 [dependencies]
-bootloader = "0.9"
+bootloader = { version = "0.9", features = ["map_physical_memory"] }
 volatile = "0.2.6"
 spin = "0.5.2"
 x86_64 = "0.14.2"
@@ -18,9 +23,14 @@ version = "1.0"
 features = ["spin_no_std"]
 
 [package.metadata.bootimage]
-test-args = ["-device","isa-debug-exit,iobase=0xf4,iosize=0x04",
-            "-serial","stdio",
-            "-display","none"]
+test-args = [
+    "-device",
+    "isa-debug-exit,iobase=0xf4,iosize=0x04",
+    "-serial",
+    "stdio",
+    "-display",
+    "none",
+]
 test-success-exit-code = 33
 test-timeout = 300
 
@@ -30,7 +40,7 @@ test = true
 bench = false
 
 [[test]]
-name="panicx"
+name = "panicx"
 harness = false
 
 [[test]]
