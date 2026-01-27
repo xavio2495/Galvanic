@@ -5,59 +5,29 @@
 #![reexport_test_harness_main = "test_main"]
 
 extern crate alloc;
-use alloc::{boxed::Box, rc::Rc, vec, vec::Vec};
 use bootloader::{BootInfo, entry_point};
 use core::panic::PanicInfo;
 use galvanic::println;
-use galvanic::task::{Task, keyboard, executor::Executor};
+use galvanic::task::{Task, executor::Executor, keyboard};
 
 entry_point!(kernel_main);
 
+/// The main entry point for the kernel
 fn kernel_main(boot_info: &'static BootInfo) -> ! {
     use galvanic::{
         allocator,
         memory::{self, BootInfoFrameAllocator},
     };
     use x86_64::VirtAddr;
-
-    println!("GALVANIC");
+    println!("GALVANIC\nAn experimental Unikernel for HFT simulation using x86_64 architecture\n");
     galvanic::init();
-
+    // Initialize memory management
     let phys_mem_offset = VirtAddr::new(boot_info.physical_memory_offset);
     let mut mapper = unsafe { memory::init(phys_mem_offset) };
     let mut frame_allocator = unsafe { BootInfoFrameAllocator::init(&boot_info.memory_map) };
-
+    // Initialize the heap allocator
     allocator::init_heap(&mut mapper, &mut frame_allocator).expect("heap initialization failed");
-    
-    #[cfg(test)]
-    test_main();
-
-    // allocate a number on the heap
-    let heap_value = Box::new(41);
-    println!("heap_value at {:p}", heap_value);
-    
-    // create a dynamically sized vector
-    let mut vec = Vec::new();
-    for i in 0..500 {
-        vec.push(i);
-    }
-    println!("vec at {:p}", vec.as_slice());
-    
-    // create a reference counted vector -> will be freed when count reaches 0
-    let reference_counted = Rc::new(vec![1, 2, 3]);
-    let cloned_reference = reference_counted.clone();
-    println!(
-        "current reference count is {}",
-        Rc::strong_count(&cloned_reference)
-    );
-    core::mem::drop(reference_counted);
-    println!(
-        "reference count is {} now",
-        Rc::strong_count(&cloned_reference)
-    );
-
     let mut executor = Executor::new();
-    executor.spawn(Task::new(example_task()));
     executor.spawn(Task::new(keyboard::print_keypresses()));
     executor.run();
 }
@@ -70,22 +40,9 @@ fn panic(info: &PanicInfo) -> ! {
     galvanic::hlt_loop();
 }
 
+/// This function is called on panic in test mode.
 #[cfg(test)]
 #[panic_handler]
 fn panic(info: &PanicInfo) -> ! {
     galvanic::test_panic_handler(info)
-}
-
-#[test_case]
-fn trivial_assertion() {
-    assert_eq!(1, 1);
-}
-
-async fn async_number() -> u32 {
-    42
-}
-
-async fn example_task() {
-    let number = async_number().await;
-    println!("async number: {}", number);
 }

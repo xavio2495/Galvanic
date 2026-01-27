@@ -4,11 +4,13 @@ use alloc::alloc::{GlobalAlloc, Layout};
 use core::mem;
 use core::ptr;
 
+/// A node in the linked list of free memory regions.
 struct ListNode {
     size: usize,
     next: Option<&'static mut ListNode>,
 }
 
+/// Methods for ListNode
 impl ListNode {
     const fn new(size: usize) -> Self {
         ListNode { size, next: None }
@@ -23,23 +25,26 @@ impl ListNode {
     }
 }
 
+/// A linked list allocator.
 pub struct LinkedListAllocator {
     head: ListNode,
 }
 
+/// Methods for LinkedListAllocator
 impl LinkedListAllocator {
+    // Create a new empty LinkedListAllocator
     pub const fn new() -> Self {
         Self {
             head: ListNode::new(0),
         }
     }
-
+    // Initialize the allocator with a given heap start and size, must be called only once
     pub unsafe fn init(&mut self, heap_start: usize, heap_size: usize) {
         unsafe {
             self.add_free_region(heap_start, heap_size);
         }
     }
-
+    // Add a free memory region to the linked list
     unsafe fn add_free_region(&mut self, addr: usize, size: usize) {
         assert_eq!(align_up(addr, mem::align_of::<ListNode>()), addr);
         assert!(size >= mem::size_of::<ListNode>());
@@ -51,34 +56,41 @@ impl LinkedListAllocator {
             self.head.next = Some(&mut *node_ptr)
         }
     }
-
+    // Looks for a suitable free region for allocation, returns a tuple of the region and allocation start address
     fn find_region(&mut self, size: usize, align: usize) -> Option<(&'static mut ListNode, usize)> {
         let mut current = &mut self.head;
         while let Some(ref mut region) = current.next {
             if let Ok(alloc_start) = Self::alloc_from_region(&region, size, align) {
+                // Found a suitable region, remove node from list
                 let next = region.next.take();
                 let ret = Some((current.next.take().unwrap(), alloc_start));
                 current.next = next;
                 return ret;
             } else {
+                // Region not suitable, move to next
                 current = current.next.as_mut().unwrap();
             }
         }
-
+        // No suitable region found
         None
     }
+    /// Calculate allocation start address within a region, ensuring alignment and size constraints
     fn alloc_from_region(region: &ListNode, size: usize, align: usize) -> Result<usize, ()> {
         let alloc_start = align_up(region.start_addr(), align);
         let alloc_end = alloc_start.checked_add(size).ok_or(())?;
         if alloc_end > region.end_addr() {
+            // Not enough space in this region
             return Err(());
         }
         let excess_size = region.end_addr() - alloc_end;
         if excess_size > 0 && excess_size < mem::size_of::<ListNode>() {
+            // Excess size too small to form a new free region
             return Err(());
         }
+        // Suitable region found
         Ok(alloc_start)
     }
+    /// Calculate adjusted size and alignment for allocation requests, returns a tuple of size and alignment
     fn size_align(layout: Layout) -> (usize, usize) {
         let layout = layout
             .align_to(mem::align_of::<ListNode>())
@@ -89,7 +101,9 @@ impl LinkedListAllocator {
     }
 }
 
+/// Implement GlobalAlloc for Locked<LinkedListAllocator>
 unsafe impl GlobalAlloc for Locked<LinkedListAllocator> {
+    // Allocate memory according to the given layout by layout adjustments
     unsafe fn alloc(&self, layout: Layout) -> *mut u8 {
         let (size, align) = LinkedListAllocator::size_align(layout);
         let mut allocator = self.lock();
@@ -106,7 +120,7 @@ unsafe impl GlobalAlloc for Locked<LinkedListAllocator> {
             ptr::null_mut()
         }
     }
-
+    // Deallocate memory at the given pointer with the specified layout
     unsafe fn dealloc(&self, ptr: *mut u8, layout: Layout) {
         let (size, _) = LinkedListAllocator::size_align(layout);
         unsafe { self.lock().add_free_region(ptr as usize, size) }

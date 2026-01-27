@@ -5,13 +5,16 @@ use core::task::Waker;
 use core::task::{Context, Poll};
 use crossbeam_queue::ArrayQueue;
 
+/// An executor that runs tasks.
 pub struct Executor {
     tasks: BTreeMap<TaskId, Task>,
     task_queue: Arc<ArrayQueue<TaskId>>,
     waker_cache: BTreeMap<TaskId, Waker>,
 }
 
+/// Methods for Executor
 impl Executor {
+    // Create a new Executor
     pub fn new() -> Self {
         Executor {
             tasks: BTreeMap::new(),
@@ -19,6 +22,7 @@ impl Executor {
             waker_cache: BTreeMap::new(),
         }
     }
+    // Spawn a new task onto the executor
     pub fn spawn(&mut self, task: Task) {
         let task_id = task.id;
         if self.tasks.insert(task.id, task).is_some() {
@@ -26,6 +30,7 @@ impl Executor {
         }
         self.task_queue.push(task_id).expect("queue full");
     }
+    // Run all ready tasks in the executor
     fn run_ready_tasks(&mut self) {
         // destructure `self` to avoid borrow checker errors
         let Self {
@@ -53,18 +58,33 @@ impl Executor {
             }
         }
     }
+    // Run the executor indefinitely
     pub fn run(&mut self) -> ! {
         loop {
             self.run_ready_tasks();
+            self.sleep_if_idle();
+        }
+    }
+    // Put the CPU to sleep if there are no tasks to run
+    fn sleep_if_idle(&self) {
+        use x86_64::instructions::interrupts::{self, enable_and_hlt};
+
+        interrupts::disable();
+        if self.task_queue.is_empty() {
+            enable_and_hlt();
+        } else {
+            interrupts::enable();
         }
     }
 }
 
+/// TaskWaker struct
 struct TaskWaker {
     task_id: TaskId,
     task_queue: Arc<ArrayQueue<TaskId>>,
 }
 
+/// Methods for TaskWaker
 impl TaskWaker {
     fn wake_task(&self) {
         self.task_queue.push(self.task_id).expect("task_queue full");
@@ -77,6 +97,7 @@ impl TaskWaker {
     }
 }
 
+/// Implement Wake for TaskWaker
 impl Wake for TaskWaker {
     fn wake(self: Arc<Self>) {
         self.wake_task();

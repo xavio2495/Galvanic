@@ -3,6 +3,7 @@ use spin::Mutex;
 use uart_16550::SerialPort;
 
 lazy_static! {
+    // Initialize the serial port at COM1 (0x3F8)
     pub static ref SERIAL1: Mutex<SerialPort> = {
         let mut serial_port = unsafe { SerialPort::new(0x3F8) };
         serial_port.init();
@@ -10,6 +11,7 @@ lazy_static! {
     };
 }
 
+/// Prints to the host through the serial interface.
 #[doc(hidden)]
 pub fn _print(args: ::core::fmt::Arguments) {
     use core::fmt::Write;

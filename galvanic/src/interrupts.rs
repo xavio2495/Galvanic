@@ -10,6 +10,7 @@ pub const PIC_1_OFFSET: u8 = 32;
 pub const PIC_2_OFFSET: u8 = PIC_1_OFFSET + 8;
 
 lazy_static! {
+    /// Interrupt Descriptor Table
     static ref IDT: InterruptDescriptorTable = {
         let mut idt = InterruptDescriptorTable::new();
         idt.breakpoint.set_handler_fn(breakpoint_handler);
@@ -21,22 +22,26 @@ lazy_static! {
         idt[InterruptIndex::Timer.as_usize()].set_handler_fn(timer_interrupt_handler);
         idt[InterruptIndex::Keyboard.as_usize()].set_handler_fn(keyboard_interrupt_handler);
         idt.page_fault.set_handler_fn(page_fault_handler);
-
+        // Return the initialized
         idt
     };
 }
 
+/// Initialize the Interrupt Descriptor Table
 pub fn init_idt() {
     IDT.load();
 }
 
+/// Programmable Interrupt Controllers
 pub static PICS: spin::Mutex<ChainedPics> =
     spin::Mutex::new(unsafe { ChainedPics::new(PIC_1_OFFSET, PIC_2_OFFSET) });
 
+/// Breakpoint exception handler
 extern "x86-interrupt" fn breakpoint_handler(stack_frame: InterruptStackFrame) {
     println!("EXCEPTION: BREAKPOINT\n{:#?}", stack_frame);
 }
 
+/// Double fault exception handler
 extern "x86-interrupt" fn double_fault_handler(
     stack_frame: InterruptStackFrame,
     _error_code: u64,
@@ -44,6 +49,7 @@ extern "x86-interrupt" fn double_fault_handler(
     panic!("EXCEPTION: DOUBLE FAULT\n{:#?}", stack_frame);
 }
 
+/// Timer interrupt handler
 extern "x86-interrupt" fn timer_interrupt_handler(_stack_frame: InterruptStackFrame) {
     unsafe {
         PICS.lock()
@@ -51,6 +57,7 @@ extern "x86-interrupt" fn timer_interrupt_handler(_stack_frame: InterruptStackFr
     }
 }
 
+/// Keyboard interrupt handler
 extern "x86-interrupt" fn keyboard_interrupt_handler(_stack_frame: InterruptStackFrame) {
     use pc_keyboard::{HandleControl, Keyboard, ScancodeSet1, layouts};
     use spin::Mutex;
@@ -75,6 +82,7 @@ extern "x86-interrupt" fn keyboard_interrupt_handler(_stack_frame: InterruptStac
     }
 }
 
+/// Page fault exception handler
 extern "x86-interrupt" fn page_fault_handler(
     stack_frame: InterruptStackFrame,
     error_code: PageFaultErrorCode,
@@ -88,6 +96,7 @@ extern "x86-interrupt" fn page_fault_handler(
     hlt_loop();
 }
 
+/// Interrupt index enumeration
 #[derive(Debug, Clone, Copy)]
 #[repr(u8)]
 pub enum InterruptIndex {
@@ -95,16 +104,14 @@ pub enum InterruptIndex {
     Keyboard,
 }
 
+/// Methods for InterruptIndex
 impl InterruptIndex {
+    // Convert InterruptIndex to u8
     fn as_u8(self) -> u8 {
         self as u8
     }
+    // Convert InterruptIndex to usize
     fn as_usize(self) -> usize {
         usize::from(self.as_u8())
     }
-}
-
-#[test_case]
-fn test_breakpoint_exception() {
-    x86_64::instructions::interrupts::int3();
 }

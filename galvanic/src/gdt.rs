@@ -6,6 +6,7 @@ use x86_64::structures::tss::TaskStateSegment;
 pub const DOUBLE_FAULT_IST_INDEX: u16 = 0;
 
 lazy_static! {
+    // Task State Segment
     static ref TSS: TaskStateSegment = {
         let mut tss = TaskStateSegment::new();
         tss.interrupt_stack_table[DOUBLE_FAULT_IST_INDEX as usize] = {
@@ -16,16 +17,19 @@ lazy_static! {
             let stack_end = stack_start + STACK_SIZE;
             stack_end
         };
+        // Return the initialized TSS
         tss
     };
 }
 
 lazy_static! {
+    // Global Descriptor Table and its selectors
     static ref GDT: (GlobalDescriptorTable, Selectors) = {
         let mut gdt = GlobalDescriptorTable::new();
         let code_selector = gdt.add_entry(Descriptor::kernel_code_segment());
         let tss_selector = gdt.add_entry(Descriptor::tss_segment(&TSS));
         (
+            // Return the initialized
             gdt,
             Selectors {
                 code_selector,
@@ -35,15 +39,17 @@ lazy_static! {
     };
 }
 
+// Selectors struct to hold segment selectors
 struct Selectors {
     code_selector: SegmentSelector,
     tss_selector: SegmentSelector,
 }
 
+// Initialize the GDT
 pub fn init() {
     use x86_64::instructions::segmentation::{CS, Segment};
     use x86_64::instructions::tables::load_tss;
-
+    // Load the GDT
     GDT.0.load();
     unsafe {
         CS::set_reg(GDT.1.code_selector);

@@ -16,6 +16,7 @@ pub mod serial;
 pub mod task;
 pub mod vga_buffer;
 
+/// Initialize the kernel
 pub fn init() {
     gdt::init();
     interrupts::init_idt();
@@ -23,10 +24,12 @@ pub fn init() {
     x86_64::instructions::interrupts::enable();
 }
 
+/// Trait for testable functions
 pub trait Testable {
     fn run(&self) -> ();
 }
 
+/// Implement Testable for all functions
 impl<T> Testable for T
 where
     T: Fn(),
@@ -38,6 +41,7 @@ where
     }
 }
 
+/// Test runner function, executes all tests and exits QEMU
 pub fn test_runner(tests: &[&dyn Testable]) {
     serial_println!("Running {} tests", tests.len());
     for test in tests {
@@ -46,6 +50,7 @@ pub fn test_runner(tests: &[&dyn Testable]) {
     exit_qemu(QemuExitCode::Success);
 }
 
+/// Panic handler for tests, prints error and exits QEMU
 pub fn test_panic_handler(info: &PanicInfo) -> ! {
     serial_println!("[failed]\n");
     serial_println!("Error: {}\n", info);
@@ -60,6 +65,7 @@ pub enum QemuExitCode {
     Success = 0x10,
     Failed = 0x11,
 }
+/// Exit QEMU with the given exit code
 pub fn exit_qemu(exit_code: QemuExitCode) {
     use x86_64::instructions::port::Port;
 
@@ -68,7 +74,7 @@ pub fn exit_qemu(exit_code: QemuExitCode) {
         port.write(exit_code as u32);
     }
 }
-
+/// Halt loop, puts CPU in low-power state indefinitely
 pub fn hlt_loop() -> ! {
     loop {
         x86_64::instructions::hlt();
@@ -89,6 +95,7 @@ fn test_kernel_main(_boot_info: &'static BootInfo) -> ! {
     hlt_loop();
 }
 
+/// Panic handler for `cargo xtest`
 #[cfg(test)]
 #[panic_handler]
 fn panic(info: &PanicInfo) -> ! {

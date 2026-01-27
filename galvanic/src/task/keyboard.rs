@@ -15,6 +15,8 @@ use pc_keyboard::{DecodedKey, HandleControl, Keyboard, ScancodeSet1, layouts};
 static SCANCODE_QUEUE: OnceCell<ArrayQueue<u8>> = OnceCell::uninit();
 static WAKER: AtomicWaker = AtomicWaker::new();
 
+/// Adds a scancode to the scancode queue and wakes the keyboard task
+/// Called from the keyboard interrupt handler, must not block or allocate
 pub(crate) fn add_scancode(scancode: u8) {
     if let Ok(queue) = SCANCODE_QUEUE.try_get() {
         if let Err(_) = queue.push(scancode) {
@@ -31,6 +33,7 @@ pub struct ScancodeStream {
     _private: (),
 }
 
+/// Methods for ScancodeStream
 impl ScancodeStream {
     pub fn new() -> Self {
         SCANCODE_QUEUE
@@ -40,6 +43,7 @@ impl ScancodeStream {
     }
 }
 
+/// Implement Stream for ScancodeStream
 impl Stream for ScancodeStream {
     type Item = u8;
 
@@ -64,6 +68,7 @@ impl Stream for ScancodeStream {
     }
 }
 
+/// Asynchronous function that prints keypresses
 pub async fn print_keypresses() {
     let mut scancodes = ScancodeStream::new();
     let mut keyboard = Keyboard::new(
@@ -71,7 +76,7 @@ pub async fn print_keypresses() {
         layouts::Us104Key,
         HandleControl::Ignore,
     );
-
+    // Continuously read scancodes and print the corresponding keypresses
     while let Some(scancode) = scancodes.next().await {
         if let Ok(Some(key_event)) = keyboard.add_byte(scancode) {
             if let Some(key) = keyboard.process_keyevent(key_event) {
