@@ -27,6 +27,9 @@ fn kernel_main(boot_info: &'static BootInfo) -> ! {
     let mut frame_allocator = unsafe { BootInfoFrameAllocator::init(&boot_info.memory_map) };
     // Initialize the heap allocator
     allocator::init_heap(&mut mapper, &mut frame_allocator).expect("heap initialization failed");
+    #[cfg(test)]
+    test_main();
+
     let mut executor = Executor::new();
     executor.spawn(Task::new(keyboard::print_keypresses()));
     executor.run();
